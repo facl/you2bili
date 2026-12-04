@@ -1,0 +1,759 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>工作台 — SubForge Studio</title>
+  <link rel="stylesheet" href="/static/theme.css?v=5" />
+  <link rel="stylesheet" href="/static/styles.css?v=5" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header & Live Resource Telemetry -->
+    <header class="topbar">
+      <div class="brand-wrap">
+        <a href="/" class="wordmark" title="返回 SubForge 介绍首页">
+          <span class="mark-box">SF</span>
+          <div>
+            <div>SUBFORGE STUDIO</div>
+            <div class="brand-sub">YouTube / 本地视频 · 双语 AI 字幕 · 压制瘦身 · B 站投稿</div>
+          </div>
+        </a>
+      </div>
+
+      <div class="telemetry">
+        <div class="metric-card" title="容器内存硬上限 8 GB，串行队列 + 自动释放模型">
+          <div class="metric-head">
+            <span>工作内存</span>
+            <strong id="stat-cmem">-- / 8.0 GB</strong>
+          </div>
+          <div class="meter"><div id="stat-cmem-bar" class="meter-fill"></div></div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-head">
+            <span>CPU / 宿主机内存</span>
+            <strong id="stat-host">--% · --/-- GB</strong>
+          </div>
+          <div class="meter"><div id="stat-cpu-bar" class="meter-fill"></div></div>
+        </div>
+        <div class="metric-card compact">
+          <div class="metric-head">
+            <span>可用磁盘</span>
+            <strong id="stat-disk">-- GB</strong>
+          </div>
+        </div>
+        <button class="btn btn-outline btn-sm" id="btn-unload-whisper" title="手动释放已加载的 Whisper 模型内存">
+          释放模型内存
+        </button>
+        <button class="status-pill" id="header-bili-pill" onclick="switchTab('bilibili')">
+          <span class="dot" id="header-bili-dot"></span>
+          <span id="header-bili-text">检查 B 站...</span>
+        </button>
+        <button class="status-pill" id="header-2fa-pill" onclick="switchTab('security')">
+          <span class="dot" id="header-2fa-dot"></span>
+          <span id="header-2fa-text">2FA 状态</span>
+        </button>
+        <button class="btn btn-danger-ghost btn-sm" onclick="handleLogout()">退出</button>
+      </div>
+    </header>
+
+    <!-- Navigation Tabs -->
+    <nav class="nav-tabs" aria-label="工作台功能导航">
+      <button class="tab-btn active" data-tab="create" onclick="switchTab('create')">+ 新建任务</button>
+      <button class="tab-btn" data-tab="jobs" onclick="switchTab('jobs')">
+        任务与字幕审校 <span class="badge" id="jobs-count-badge">0</span>
+      </button>
+      <button class="tab-btn" data-tab="bilibili" onclick="switchTab('bilibili')">B 站账号与投稿</button>
+      <button class="tab-btn" data-tab="settings" onclick="switchTab('settings')">API 与系统设置</button>
+      <button class="tab-btn" data-tab="security" onclick="switchTab('security')">安全与 2FA</button>
+    </nav>
+
+    <!-- TAB 1: Create Job -->
+    <main id="tab-create" class="tab-panel active">
+      <div class="create-grid">
+        <section class="card">
+          <div class="card-header">
+            <h2>1. 选择视频来源</h2>
+            <div class="segmented">
+              <button class="seg-btn active" id="src-mode-yt" onclick="setSourceMode('youtube')">YouTube 链接</button>
+              <button class="seg-btn" id="src-mode-upload" onclick="setSourceMode('upload')">本地视频上传</button>
+            </div>
+          </div>
+
+          <div id="pane-youtube" class="source-pane">
+            <label class="field">
+              <span>YouTube / 视频链接</span>
+              <input type="url" id="yt-url" placeholder="https://www.youtube.com/watch?v=..." />
+            </label>
+            <p class="hint">
+              通过 <code>yt-dlp</code> 拉取原片、封面与元数据；无人工字幕时自动调用本地 <code>faster-whisper</code> 听译。
+              遇到机房 IP 限制可在「API 与系统设置」上传 <code>cookies.txt</code>，或直接切到右侧「本地视频上传」。
+            </p>
+          </div>
+
+          <div id="pane-upload" class="source-pane hidden">
+            <div class="dropzone" id="video-dropzone">
+              <input type="file" id="upload-video-file" accept=".mp4,.mkv,.webm,.mov,.m4v,.avi,.flv,video/*" />
+              <div class="dropzone-icon">[ UPLOAD VIDEO ]</div>
+              <div class="dropzone-text" id="upload-video-label">点击选择或拖拽视频文件到此处（MP4 / MKV / WEBM / MOV）</div>
+              <div class="dropzone-sub">流式分块写入磁盘，大文件上传不占内存</div>
+            </div>
+
+            <div class="form-row-2">
+              <label class="field">
+                <span>视频标题（留空则用文件名）</span>
+                <input type="text" id="upload-title" placeholder="例如：Why Rust is taking over..." />
+              </label>
+              <label class="field">
+                <span>原视频链接（用于 B 站转载来源，可选）</span>
+                <input type="url" id="upload-source-url" placeholder="https://www.youtube.com/watch?v=..." />
+              </label>
+            </div>
+
+            <div class="form-row-2">
+              <label class="field">
+                <span>自定义封面图（可选，留空自动截帧）</span>
+                <input type="file" id="upload-cover-file" accept="image/*" />
+              </label>
+              <label class="field">
+                <span>已有原字幕 .srt / .vtt（可选，传了可跳过听译）</span>
+                <input type="file" id="upload-sub-file" accept=".srt,.vtt" />
+              </label>
+            </div>
+
+            <div id="upload-progress-wrap" class="upload-progress hidden">
+              <div class="metric-head">
+                <span>正在上传视频到服务器...</span>
+                <strong id="upload-progress-text">0%</strong>
+              </div>
+              <div class="meter"><div id="upload-progress-bar" class="meter-fill"></div></div>
+            </div>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card-header">
+            <h2>2. 自动化流水线参数</h2>
+          </div>
+
+          <div class="form-row-2">
+            <label class="field">
+              <span>翻译 API 引擎（支持主流大模型 / DeepL / 自定义）</span>
+              <select id="job-translator"></select>
+            </label>
+            <label class="field">
+              <span>本地 AI 听译模型（Whisper）</span>
+              <select id="job-whisper-model">
+                <option value="small">small（最快 · ~1.5 GB 内存）</option>
+                <option value="medium" selected>medium（均衡推荐 · ~3 GB 内存）</option>
+                <option value="large-v3-turbo">large-v3-turbo（高精度 · ~4.5 GB 内存）</option>
+              </select>
+            </label>
+          </div>
+
+          <div class="form-row-2">
+            <label class="field">
+              <span>源视频语种</span>
+              <select id="job-source-lang">
+                <option value="auto">自动检测 (Auto)</option>
+                <option value="en">英语 (en)</option>
+                <option value="ja">日语 (ja)</option>
+                <option value="ko">韩语 (ko)</option>
+                <option value="de">德语 (de)</option>
+                <option value="fr">法语 (fr)</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>双语字幕排版</span>
+              <select id="job-subtitle-mode">
+                <option value="bilingual_zh_top">双语（中文在上 · 原文在下）</option>
+                <option value="bilingual_en_top">双语（原文在上 · 中文在下）</option>
+                <option value="zh_only">仅显示中文字幕</option>
+              </select>
+            </label>
+          </div>
+
+          <div class="form-row-2">
+            <label class="field">
+              <span>压制瘦身画质 (CRF)</span>
+              <select id="job-crf">
+                <option value="20">高画质 (CRF 20 · 体积较大)</option>
+                <option value="23" selected>均衡推荐 (CRF 23 · 明显瘦身)</option>
+                <option value="26">极致瘦身 (CRF 26 · 省空间)</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>最高输出分辨率</span>
+              <select id="job-max-height">
+                <option value="1080" selected>1080p（推荐）</option>
+                <option value="720">720p（极速省空间）</option>
+                <option value="2160">保留原画最高 4K</option>
+              </select>
+            </label>
+          </div>
+
+          <div class="form-row-2">
+            <label class="field">
+              <span>B 站默认分区</span>
+              <select id="job-bili-tid"></select>
+            </label>
+            <label class="field">
+              <span>执行自动化程度</span>
+              <select id="job-flow-mode">
+                <option value="review" selected>翻译完成后暂停审校（推荐：微调后一键压制/投稿）</option>
+                <option value="encode">自动翻译并压制双语视频（不自动投稿）</option>
+                <option value="full">全自动一条龙（下载 → 翻译 → 压制 → 自动投稿 B 站）</option>
+              </select>
+            </label>
+          </div>
+
+          <div class="action-bar">
+            <button class="btn btn-primary btn-lg btn-full" id="btn-submit-job" onclick="submitNewJob()">
+              创建并加入自动化队列 →
+            </button>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <!-- TAB 2: Jobs Queue & Visual Review Studio -->
+    <main id="tab-jobs" class="tab-panel">
+      <div class="studio-layout">
+        <aside class="job-list-pane card">
+          <div class="card-header">
+            <h3>任务队列</h3>
+            <button class="btn btn-outline btn-sm" onclick="refreshJobs()">刷新</button>
+          </div>
+          <div id="job-list" class="job-list">
+            <div class="empty-state">暂无任务，请先在「新建任务」中添加视频</div>
+          </div>
+        </aside>
+
+        <section class="job-detail-pane">
+          <div id="job-detail-empty" class="card empty-state large">
+            请从左侧选择一个任务查看进度、编辑双语字幕或操作压制与投稿
+          </div>
+
+          <div id="job-detail-content" class="hidden">
+            <div class="card detail-header-card">
+              <div class="detail-top">
+                <div>
+                  <div class="detail-title-row">
+                    <span class="status-badge" id="d-status-badge">--</span>
+                    <h2 id="d-title">--</h2>
+                  </div>
+                  <div class="detail-meta" id="d-meta">--</div>
+                </div>
+                <div class="detail-actions">
+                  <button class="btn btn-primary btn-sm" id="btn-d-encode" onclick="triggerEncode(false)">开始双语压制</button>
+                  <button class="btn btn-surface btn-sm" id="btn-d-encode-upload" onclick="triggerEncode(true)">压制并投稿 B 站</button>
+                  <button class="btn btn-outline btn-sm" id="btn-d-upload-only" onclick="triggerUploadOnly()">仅投稿 B 站</button>
+                  <button class="btn btn-outline btn-sm" id="btn-d-retry" onclick="triggerRetry()">重试</button>
+                  <button class="btn btn-danger-ghost btn-sm" id="btn-d-delete" onclick="deleteSelectedJob()">删除</button>
+                </div>
+              </div>
+
+              <div class="detail-progress-wrap">
+                <div class="metric-head">
+                  <span id="d-stage-label">--</span>
+                  <strong id="d-progress-pct">0%</strong>
+                </div>
+                <div class="meter"><div id="d-progress-bar" class="meter-fill"></div></div>
+              </div>
+
+              <!-- Always-visible Live Log Console -->
+              <div class="live-log-box" id="d-live-log-box">
+                <div class="live-log-header">
+                  <span><span class="dot" id="d-live-dot" style="margin-right:6px;"></span>实时运行日志（每 2 秒自动刷新）</span>
+                  <div class="action-row">
+                    <button class="btn btn-outline btn-sm" id="btn-toggle-live-log" onclick="toggleLiveLogExpand()">展开</button>
+                    <button class="btn btn-outline btn-sm" onclick="switchSubTab('logs')">查看完整日志</button>
+                  </div>
+                </div>
+                <pre id="d-live-logs-pre" class="live-log-pre">等待日志输出...</pre>
+              </div>
+
+              <div id="d-error-box" class="alert alert-error hidden"></div>
+              <div id="d-bvid-box" class="alert alert-success hidden"></div>
+
+              <div class="download-strip" id="d-downloads">
+                <a class="btn btn-outline btn-sm hidden" id="dl-output" target="_blank">下载双语成品 MP4</a>
+                <a class="btn btn-outline btn-sm hidden" id="dl-srt" target="_blank">下载双语 SRT</a>
+                <a class="btn btn-outline btn-sm hidden" id="dl-ass" target="_blank">下载 ASS 样式字幕</a>
+                <button class="btn btn-outline btn-sm hidden" id="btn-cleanup-src" onclick="cleanupSource()">清理原视频省空间</button>
+                <div class="action-row" style="margin-left:auto;">
+                  <select id="retranslate-provider" style="width:auto;min-width:190px;padding:6px 10px;font-size:12px;" aria-label="选择重译引擎"></select>
+                  <button class="btn btn-outline btn-sm" onclick="retranslateSelected()">用所选引擎重译</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="card hidden" id="d-video-card">
+              <div class="card-header">
+                <h3>成品双语视频预览</h3>
+                <span class="hint mono" id="d-size-compare"></span>
+              </div>
+              <video id="d-video-player" controls preload="metadata" class="video-player"></video>
+            </div>
+
+            <div class="subtabs">
+              <button class="subtab-btn active" data-subtab="subs" onclick="switchSubTab('subs')">
+                双语字幕编辑器 <span class="badge" id="d-sub-count">0</span>
+              </button>
+              <button class="subtab-btn" data-subtab="meta" onclick="switchSubTab('meta')">
+                B 站投稿信息与封面
+              </button>
+              <button class="subtab-btn" data-subtab="logs" onclick="switchSubTab('logs')">
+                完整运行日志
+              </button>
+            </div>
+
+            <div id="subtab-subs" class="card subtab-pane active">
+              <div class="sub-toolbar">
+                <input type="text" id="sub-search" placeholder="搜索原文或中文译文..." oninput="renderSubtitleTable()" />
+                <select id="d-subtitle-mode-select">
+                  <option value="bilingual_zh_top">中上英下（双语）</option>
+                  <option value="bilingual_en_top">英上中下（双语）</option>
+                  <option value="zh_only">仅中文</option>
+                </select>
+                <button class="btn btn-primary btn-sm" onclick="saveSubtitles()">保存字幕修改</button>
+              </div>
+              <div class="sub-table-wrap">
+                <table class="sub-table">
+                  <thead>
+                    <tr>
+                      <th style="width:48px">#</th>
+                      <th style="width:130px">时间轴 (秒)</th>
+                      <th>原文</th>
+                      <th>中文译文（可直接修改）</th>
+                      <th style="width:46px"></th>
+                    </tr>
+                  </thead>
+                  <tbody id="sub-tbody"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <div id="subtab-meta" class="card subtab-pane">
+              <div class="meta-grid">
+                <div>
+                  <label class="field">
+                    <span>B 站投稿标题（最多 80 字）</span>
+                    <input type="text" id="m-title" maxlength="80" />
+                  </label>
+                  <div class="form-row-2">
+                    <label class="field">
+                      <span>分区 (TID)</span>
+                      <select id="m-tid"></select>
+                    </label>
+                    <label class="field">
+                      <span>类型</span>
+                      <select id="m-copyright">
+                        <option value="2">转载（填写原链接）</option>
+                        <option value="1">自制</option>
+                      </select>
+                    </label>
+                  </div>
+                  <label class="field">
+                    <span>转载来源链接</span>
+                    <input type="text" id="m-source" placeholder="https://www.youtube.com/watch?v=..." />
+                  </label>
+                  <label class="field">
+                    <span>标签 Tags（英文逗号分隔）</span>
+                    <input type="text" id="m-tags" placeholder="中英双语,熟肉,科技" />
+                  </label>
+                  <label class="field">
+                    <span>视频简介（最多 250 字）</span>
+                    <textarea id="m-desc" rows="4" maxlength="250"></textarea>
+                  </label>
+                  <div class="form-row-2">
+                    <label class="field">
+                      <span>压制 CRF</span>
+                      <input type="number" id="m-crf" min="16" max="32" />
+                    </label>
+                    <label class="field">
+                      <span>最高分辨率高度</span>
+                      <input type="number" id="m-max-height" min="480" max="2160" step="10" />
+                    </label>
+                  </div>
+                  <button class="btn btn-primary" onclick="saveMetadata()">保存投稿信息</button>
+                </div>
+
+                <div>
+                  <span class="field-label">视频封面预览</span>
+                  <div class="cover-preview-wrap">
+                    <img id="m-cover-img" src="" alt="封面预览" class="hidden" />
+                    <div id="m-cover-empty" class="empty-state">暂无封面</div>
+                  </div>
+                  <label class="btn btn-outline btn-sm upload-btn-label">
+                    更换自定义封面
+                    <input type="file" id="m-cover-upload" accept="image/*" onchange="uploadCustomCover()" hidden />
+                  </label>
+                </div>
+              </div>
+            </div>
+
+            <div id="subtab-logs" class="card subtab-pane">
+              <pre id="d-logs-pre" class="logs-console">暂无日志</pre>
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <!-- TAB 3: Bilibili Account -->
+    <main id="tab-bilibili" class="tab-panel">
+      <div class="settings-grid">
+        <section class="card">
+          <div class="card-header">
+            <h2>B 站登录状态（biliup 原生凭据）</h2>
+            <button class="btn btn-outline btn-sm" onclick="refreshBiliStatus()">刷新状态</button>
+          </div>
+          <div id="bili-status-card" class="info-box">正在检查...</div>
+
+          <div class="action-row">
+            <button class="btn btn-primary" id="btn-start-qr" onclick="startBiliQR()">生成 B 站 App 扫码二维码</button>
+            <label class="btn btn-outline upload-btn-label">
+              上传已有 cookies.json
+              <input type="file" accept=".json" onchange="uploadBiliCookies(this)" hidden />
+            </label>
+            <button class="btn btn-danger-ghost" onclick="logoutBili()">退出 B 站</button>
+          </div>
+          <div id="bili-qr-box" class="qr-box hidden">
+            <img id="bili-qr-img" src="" alt="B站登录二维码" />
+            <div id="bili-qr-msg" class="qr-msg">请使用手机 B 站 App 扫描上方二维码</div>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card-header">
+            <h2>B 站投稿默认配置</h2>
+          </div>
+          <div class="form-row-2">
+            <label class="field">
+              <span>默认分区</span>
+              <select id="s-bili-tid"></select>
+            </label>
+            <label class="field">
+              <span>默认投稿类型</span>
+              <select id="s-bili-copyright">
+                <option value="2">转载 (2)</option>
+                <option value="1">自制 (1)</option>
+              </select>
+            </label>
+          </div>
+          <label class="field">
+            <span>默认标签（英文逗号分隔）</span>
+            <input type="text" id="s-bili-tags" />
+          </label>
+          <div class="form-row-3">
+            <label class="field">
+              <span>上传线路</span>
+              <select id="s-bili-line">
+                <option value="txa">txa（腾讯海外·推荐）</option>
+                <option value="alia">alia（阿里海外）</option>
+                <option value="tx">tx（腾讯）</option>
+                <option value="auto">auto（自动测速）</option>
+                <option value="bda2">bda2（百度国内）</option>
+                <option value="ws">ws（网宿）</option>
+                <option value="qn">qn（七牛）</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>并发线程</span>
+              <input type="number" id="s-bili-limit" min="1" max="6" />
+            </label>
+            <label class="field">
+              <span>提交接口</span>
+              <select id="s-bili-submit">
+                <option value="client">client（推荐）</option>
+                <option value="app">app</option>
+                <option value="web">web</option>
+              </select>
+            </label>
+          </div>
+          <label class="checkbox-field">
+            <input type="checkbox" id="s-auto-cleanup" />
+            <span>投稿成功后自动清理原始大体积源视频（节省硬盘空间）</span>
+          </label>
+          <div class="action-bar">
+            <button class="btn btn-primary" onclick="saveSettings()">保存投稿设置</button>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <!-- TAB 4: API & System Settings -->
+    <main id="tab-settings" class="tab-panel">
+      <div class="settings-grid">
+        <section class="card">
+          <div class="card-header">
+            <h2>翻译 API 配置（10 大主流引擎 + 自定义 API）</h2>
+          </div>
+
+          <label class="field">
+            <span>全局默认翻译引擎</span>
+            <select id="s-provider"></select>
+          </label>
+
+          <div class="divider-label">选择要配置与测试的引擎</div>
+          <div id="provider-tabs" class="preset-chips" style="margin-bottom:14px;"></div>
+
+          <div class="info-box" id="provider-config-card">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px;flex-wrap:wrap;">
+              <strong id="pc-title" style="font-family:var(--font-display);font-size:15px;color:var(--accent);">--</strong>
+              <button class="btn btn-outline btn-sm" onclick="testActiveProvider()">测试当前引擎连通性</button>
+            </div>
+
+            <label class="field">
+              <span>API Key</span>
+              <input type="password" id="pc-key" autocomplete="off" oninput="syncActiveProviderDraft()" />
+            </label>
+
+            <div class="form-row-2">
+              <label class="field">
+                <span id="pc-base-label">Base URL / Endpoint</span>
+                <input type="text" id="pc-base" oninput="syncActiveProviderDraft()" />
+              </label>
+              <label class="field" id="pc-model-wrap">
+                <span>模型名称 (Model)</span>
+                <input type="text" id="pc-model" oninput="syncActiveProviderDraft()" />
+              </label>
+            </div>
+
+            <div id="pc-presets" class="preset-chips"></div>
+
+            <!-- Extra options only for Custom API -->
+            <div id="pc-custom-extras" class="hidden" style="margin-top:10px;padding-top:10px;border-top:1px solid var(--hairline);">
+              <div class="form-row-2">
+                <label class="field">
+                  <span>Temperature（默认 0.2）</span>
+                  <input type="number" id="s-custom-temp" min="0" max="1.5" step="0.1" />
+                </label>
+                <div class="hint" style="align-self:center;">
+                  支持任意 OpenAI 兼容接口（OneAPI / NewAPI / 本地 Ollama / vLLM 等），无需密钥时 Key 可留空。
+                </div>
+              </div>
+              <label class="field" style="margin-bottom:0;">
+                <span>附加 HTTP 请求头 JSON（可选，如 <code>{"X-Custom-Key":"abc"}</code>）</span>
+                <textarea id="s-custom-headers" rows="2" placeholder='{"X-API-Header": "value"}'></textarea>
+              </label>
+            </div>
+          </div>
+
+          <div id="api-test-result" class="alert hidden"></div>
+
+          <div class="divider-label">通用翻译与术语表</div>
+          <div class="form-row-2">
+            <label class="field">
+              <span>每批翻译字幕条数</span>
+              <input type="number" id="s-batch-size" min="5" max="60" />
+            </label>
+            <label class="checkbox-field inline-check">
+              <input type="checkbox" id="s-auto-meta" />
+              <span>自动翻译并生成中文标题、简介与标签</span>
+            </label>
+          </div>
+          <label class="field">
+            <span>自定义专有名词术语表（可选，每行一个如 <code>Rust = Rust语言</code>）</span>
+            <textarea id="s-glossary" rows="3" placeholder="Kubernetes = K8s&#10;LLM = 大语言模型"></textarea>
+          </label>
+        </section>
+
+        <section class="card">
+          <div class="card-header">
+            <h2>内存控制、字幕样式与 YouTube 设置</h2>
+          </div>
+
+          <div class="divider-label">Whisper 听译与 8 GB 内存控制</div>
+          <div class="form-row-3">
+            <label class="field">
+              <span>默认 Whisper 模型</span>
+              <select id="s-whisper-model">
+                <option value="small">small (~1.5G)</option>
+                <option value="medium">medium (~3G)</option>
+                <option value="large-v3-turbo">large-v3-turbo (~4.5G)</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>Whisper CPU 线程</span>
+              <input type="number" id="s-whisper-threads" min="1" max="4" />
+            </label>
+            <label class="field">
+              <span>FFmpeg CPU 线程</span>
+              <input type="number" id="s-ffmpeg-threads" min="1" max="4" />
+            </label>
+          </div>
+          <label class="checkbox-field">
+            <input type="checkbox" id="s-prefer-native" />
+            <span>YouTube 若自带创作者人工字幕，优先直接复用（跳过 Whisper 更快）</span>
+          </label>
+          <label class="checkbox-field">
+            <input type="checkbox" id="s-unload-whisper" />
+            <span>听译完成后自动释放 Whisper 内存，避免与 FFmpeg 叠加超 8 GB（推荐）</span>
+          </label>
+
+          <div class="divider-label">双语字幕视觉样式（1080p 基准，自动缩放）</div>
+          <div class="form-row-3">
+            <label class="field">
+              <span>中文字号</span>
+              <input type="number" id="s-zh-size" min="24" max="80" />
+            </label>
+            <label class="field">
+              <span>原文字号</span>
+              <input type="number" id="s-orig-size" min="18" max="60" />
+            </label>
+            <label class="field">
+              <span>底部边距</span>
+              <input type="number" id="s-margin-v" min="10" max="150" />
+            </label>
+          </div>
+          <div class="form-row-3">
+            <label class="field">
+              <span>默认字幕排版</span>
+              <select id="s-sub-mode">
+                <option value="bilingual_zh_top">中上英下（双语）</option>
+                <option value="bilingual_en_top">英上中下（双语）</option>
+                <option value="zh_only">仅中文</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>默认 CRF</span>
+              <input type="number" id="s-crf" min="16" max="32" />
+            </label>
+            <label class="field">
+              <span>编码 Preset</span>
+              <select id="s-preset">
+                <option value="veryfast">veryfast（极快）</option>
+                <option value="fast">fast（较快）</option>
+                <option value="medium">medium（均衡）</option>
+                <option value="slow">slow（高压缩）</option>
+              </select>
+            </label>
+          </div>
+          <label class="checkbox-field">
+            <input type="checkbox" id="s-bg-box" />
+            <span>开启半透明深色字幕底框（双语画面更清晰易读）</span>
+          </label>
+
+          <div class="divider-label">YouTube 下载代理 &amp; cookies.txt</div>
+          <label class="field">
+            <span>HTTP / SOCKS5 代理（可选）</span>
+            <input type="text" id="s-yt-proxy" placeholder="留空直连" />
+          </label>
+          <div class="cookie-row">
+            <span id="yt-cookie-status" class="hint">未上传 cookies.txt</span>
+            <div class="action-row">
+              <label class="btn btn-outline btn-sm upload-btn-label">
+                上传 cookies.txt
+                <input type="file" accept=".txt" onchange="uploadYTCookies(this)" hidden />
+              </label>
+              <button class="btn btn-danger-ghost btn-sm" onclick="deleteYTCookies()">移除</button>
+            </div>
+          </div>
+
+          <div class="action-bar">
+            <button class="btn btn-primary btn-lg btn-full" onclick="saveSettings()">保存全部系统设置</button>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <!-- TAB 5: Security & TOTP 2FA -->
+    <main id="tab-security" class="tab-panel">
+      <div class="settings-grid">
+        <section class="card">
+          <div class="card-header">
+            <h2>双重身份验证（TOTP 2FA）</h2>
+            <button class="btn btn-outline btn-sm" onclick="refresh2FAStatus()">刷新状态</button>
+          </div>
+          <div id="twofa-status-box" class="info-box">正在检查 2FA 状态...</div>
+
+          <!-- Setup flow when disabled -->
+          <div id="twofa-disabled-pane">
+            <p class="hint">
+              启用后，每次登录 <code>/login</code> 除账号密码外，还需输入身份验证器 App（Google Authenticator / 1Password / Bitwarden / Authy）生成的 6 位动态码；同时会生成 8 组一次性恢复备用码以防设备丢失。
+            </p>
+            <button class="btn btn-primary" id="btn-2fa-setup" onclick="start2FASetup()">生成 2FA 绑定二维码</button>
+
+            <div id="twofa-setup-box" class="hidden" style="margin-top:18px;">
+              <div class="qr-box">
+                <img id="twofa-qr-img" src="" alt="TOTP 2FA 二维码" />
+                <div class="qr-msg">请用验证器 App 扫描上方二维码</div>
+                <div class="hint mono" style="margin-top:8px;">手动密钥：<strong id="twofa-secret-text" style="color:var(--ink-1);"></strong></div>
+              </div>
+              <div class="form-row-2" style="margin-top:16px;align-items:end;">
+                <label class="field" style="margin-bottom:0;">
+                  <span>输入 App 显示的 6 位验证码以确认开启</span>
+                  <input type="text" id="twofa-enable-code" class="mono" inputmode="numeric" maxlength="6" placeholder="123456" />
+                </label>
+                <button class="btn btn-primary" onclick="confirmEnable2FA()">验证并开启 2FA</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Active management flow when enabled -->
+          <div id="twofa-enabled-pane" class="hidden">
+            <div class="divider-label">重新生成 8 组一次性恢复备用码</div>
+            <div class="form-row-2" style="align-items:end;">
+              <label class="field" style="margin-bottom:0;">
+                <span>当前 6 位动态验证码</span>
+                <input type="text" id="twofa-regen-code" class="mono" inputmode="numeric" maxlength="6" placeholder="123456" />
+              </label>
+              <button class="btn btn-outline" onclick="regenBackupCodes()">重置 8 组备用码</button>
+            </div>
+
+            <div class="divider-label">关闭双重身份验证</div>
+            <div class="form-row-2">
+              <label class="field">
+                <span>管理员密码</span>
+                <input type="password" id="twofa-disable-pass" placeholder="输入当前登录密码" />
+              </label>
+              <label class="field">
+                <span>6 位动态码或备用码</span>
+                <input type="text" id="twofa-disable-code" class="mono" placeholder="123456 或 XXXX-XXXX" />
+              </label>
+            </div>
+            <button class="btn btn-danger-ghost" onclick="confirmDisable2FA()">确认关闭 2FA</button>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card-header">
+            <h2>恢复备用码 &amp; 会话安全说明</h2>
+          </div>
+
+          <div id="backup-codes-panel" class="hidden">
+            <div class="alert alert-success" style="margin-top:0;">
+              请立即妥善保存以下 8 组一次性恢复备用码！离开本页后系统不会再次显示明文（每组仅可使用一次）。
+            </div>
+            <div id="backup-codes-grid" class="backup-codes-grid"></div>
+            <div class="action-row">
+              <button class="btn btn-primary btn-sm" onclick="copyBackupCodes()">复制全部备用码</button>
+              <button class="btn btn-outline btn-sm" onclick="downloadBackupCodes()">下载为 TXT 文件</button>
+            </div>
+          </div>
+
+          <div id="backup-codes-placeholder" class="info-box">
+            <div style="font-family:var(--font-display);font-size:15px;margin-bottom:8px;">当前安全机制</div>
+            <ul style="margin:0;padding-left:18px;color:var(--ink-2);line-height:1.8;">
+              <li>所有 <code>/studio</code> 页面与 <code>/api/*</code> 接口均受 HMAC-SHA256 签名 <code>HttpOnly</code> 会话 Cookie 保护。</li>
+              <li>启用 2FA 后，自动禁用 HTTP Basic Auth 回退，杜绝任何绕过 2FA 的访问路径。</li>
+              <li>登录与 2FA 校验内置防爆破限流（同一 IP 5 分钟内最多 10 次失败）。</li>
+              <li>备用码经随机盐 SHA-256 单向哈希存储于本地 <code>/data/cookies/auth_2fa.json</code>（权限 600）。</li>
+            </ul>
+          </div>
+
+          <div class="action-bar" style="display:flex;gap:10px;flex-wrap:wrap;">
+            <a href="/" class="btn btn-outline">查看介绍首页</a>
+            <button class="btn btn-danger-ghost" onclick="handleLogout()">退出当前登录会话</button>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <div id="toast-container" class="toast-container"></div>
+  <script src="/static/app.js?v=5"></script>
+</body>
+</html>

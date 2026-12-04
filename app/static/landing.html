@@ -1,0 +1,981 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SubForge Studio — 双语 AI 字幕压制与 B 站自动投稿工作台</title>
+  <link rel="stylesheet" href="/static/theme.css?v=4" />
+  <style>
+    /* 1. Header */
+    .site-header { padding: 28px 0; position: relative; }
+    .header-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px;
+    }
+    .nav-links {
+      display: flex;
+      gap: 32px;
+      font-family: var(--font-display);
+      font-size: 14px;
+    }
+    .nav-links a {
+      color: var(--ink-2);
+      text-decoration: none;
+    }
+    .nav-links a:hover { color: var(--accent); }
+    .nav-actions {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+    }
+    .menu-toggle { display: none; }
+    .mobile-drawer {
+      display: none;
+      margin-top: 18px;
+      background: var(--surface);
+      border: 1px solid var(--hairline);
+      padding: 20px;
+    }
+    .mobile-drawer.open { display: grid; gap: 14px; }
+    .mobile-drawer a {
+      color: var(--ink-1);
+      text-decoration: none;
+      font-family: var(--font-display);
+      font-size: 15px;
+      padding: 6px 0;
+    }
+    @media (max-width: 900px) {
+      .nav-links, .nav-actions { display: none; }
+      .menu-toggle { display: inline-flex; }
+    }
+
+    /* 2. Hero */
+    .hero-band { padding: 84px 0 85px; }
+    @media (max-width: 768px) { .hero-band { padding: 52px 0 64px; } }
+    .hero-grid {
+      display: grid;
+      grid-template-columns: 1.02fr 1.18fr;
+      gap: 56px;
+      align-items: center;
+    }
+    @media (max-width: 980px) {
+      .hero-grid { grid-template-columns: 1fr; gap: 44px; }
+    }
+    .hero-actions {
+      display: flex;
+      gap: 14px;
+      flex-wrap: wrap;
+      margin-top: 32px;
+    }
+    .trust-caption {
+      margin-top: 22px;
+      font-family: var(--font-display);
+      font-size: 13px;
+      color: var(--ink-3);
+      letter-spacing: 0.02em;
+    }
+    .hero-metrics {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 24px;
+      margin-top: 44px;
+      padding-top: 28px;
+      border-top: 1px solid var(--hairline);
+    }
+    @media (max-width: 520px) {
+      .hero-metrics { grid-template-columns: 1fr; gap: 18px; }
+    }
+    .metric-val {
+      font-family: var(--font-display);
+      font-weight: 500;
+      font-size: 30px;
+      line-height: 1.1;
+      color: var(--accent);
+      font-variant-numeric: tabular-nums;
+    }
+    .metric-lbl {
+      font-size: 14px;
+      color: var(--ink-3);
+      margin-top: 6px;
+    }
+
+    /* Hero Browser-Framed Screenshot */
+    .browser-frame {
+      background: var(--surface);
+      border: 1px solid var(--hairline);
+    }
+    .browser-chrome {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--hairline);
+      background: var(--recessed);
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--ink-3);
+    }
+    .chrome-squares { display: flex; gap: 6px; }
+    .chrome-sq { width: 9px; height: 9px; border: 1px solid var(--hairline); }
+    .chrome-sq.accent { background: var(--accent); border-color: var(--accent); }
+    .browser-body { padding: 20px; }
+    .mock-video {
+      background: #10241c;
+      border: 1px solid var(--hairline);
+      aspect-ratio: 16 / 9;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      padding: 18px;
+      overflow: hidden;
+    }
+    .mock-grid-bg {
+      position: absolute;
+      inset: 0;
+      opacity: 0.22;
+      background-image: linear-gradient(90deg, var(--hairline) 1px, transparent 1px),
+                        linear-gradient(0deg, var(--hairline) 1px, transparent 1px);
+      background-size: 28px 28px;
+    }
+    .mock-badge-top {
+      position: absolute;
+      top: 14px;
+      left: 14px;
+      background: var(--ground);
+      border: 1px solid var(--hairline);
+      padding: 4px 10px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--accent);
+    }
+    .mock-sub-overlay {
+      position: relative;
+      background: rgba(4, 4, 4, 0.78);
+      border-left: 3px solid var(--accent);
+      padding: 10px 14px;
+      text-align: center;
+    }
+    .mock-sub-zh {
+      font-family: var(--font-display);
+      font-size: 16px;
+      font-weight: 500;
+      color: var(--ink-1);
+    }
+    .mock-sub-en {
+      font-family: var(--font-body);
+      font-size: 13px;
+      color: var(--ink-3);
+      margin-top: 2px;
+    }
+    .mock-rows { margin-top: 14px; display: grid; gap: 8px; }
+    .mock-row {
+      display: grid;
+      grid-template-columns: 84px 1fr 1fr;
+      gap: 10px;
+      padding: 9px 12px;
+      background: var(--ground);
+      border: 1px solid var(--hairline);
+      font-size: 12px;
+    }
+    @media (max-width: 600px) {
+      .mock-row { grid-template-columns: 1fr; gap: 4px; }
+    }
+    .mock-row.active { border-color: var(--accent); }
+
+    /* 3. Logo Cloud */
+    .logo-cloud { text-align: center; }
+    .logo-caption {
+      font-family: var(--font-display);
+      font-size: 13px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--ink-3);
+      margin-bottom: 32px;
+    }
+    .logo-row {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 16px;
+    }
+    @media (max-width: 900px) { .logo-row { grid-template-columns: repeat(3, 1fr); } }
+    @media (max-width: 520px) { .logo-row { grid-template-columns: repeat(2, 1fr); } }
+    .logo-mark {
+      height: 56px;
+      border: 1px solid var(--hairline);
+      background: var(--surface);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 9px;
+      font-family: var(--font-display);
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--ink-2);
+      letter-spacing: 0.03em;
+    }
+    .logo-sq { width: 8px; height: 8px; background: var(--accent); flex: none; }
+
+    /* 4. Features (3 Swapping Rows) */
+    .feature-stack { display: grid; gap: 104px; }
+    .feature-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 64px;
+      align-items: center;
+    }
+    .feature-row.reverse .feature-media { order: 2; }
+    @media (max-width: 900px) {
+      .feature-stack { gap: 68px; }
+      .feature-row { grid-template-columns: 1fr; gap: 28px; }
+      .feature-row.reverse .feature-media { order: 0; }
+    }
+    .feature-media {
+      background: var(--surface);
+      border: 1px solid var(--hairline);
+      aspect-ratio: 4 / 3;
+      overflow: hidden;
+    }
+    .feature-list {
+      list-style: none;
+      padding: 0;
+      margin: 24px 0 0;
+      display: grid;
+      gap: 10px;
+      color: var(--ink-2);
+    }
+    .feature-list li::before {
+      content: "■";
+      color: var(--accent);
+      font-size: 9px;
+      margin-right: 12px;
+      vertical-align: middle;
+    }
+
+    /* 5. Process (3 Connected Steps) */
+    .process-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 28px;
+      margin-top: 52px;
+      position: relative;
+    }
+    @media (max-width: 860px) { .process-grid { grid-template-columns: 1fr; } }
+    .step-card {
+      background: var(--surface);
+      border: 1px solid var(--hairline);
+      padding: 34px 28px;
+      position: relative;
+    }
+    .step-top {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      margin-bottom: 22px;
+    }
+    .step-num {
+      font-family: var(--font-display);
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--accent-ink);
+      background: var(--accent);
+      padding: 4px 10px;
+      letter-spacing: 0.06em;
+      flex: none;
+    }
+    .step-line {
+      height: 1px;
+      background: var(--hairline);
+      flex: 1;
+    }
+    .step-card h3 { font-size: 22px; margin-bottom: 12px; }
+    .step-card p { margin: 0; color: var(--ink-2); }
+
+    /* 6. Testimonials (1 Prominent + 2 Supporting) */
+    .quote-lead {
+      background: var(--surface);
+      border: 1px solid var(--hairline);
+      border-left: 4px solid var(--accent);
+      padding: 48px 44px;
+      margin-top: 44px;
+    }
+    @media (max-width: 640px) { .quote-lead { padding: 30px 24px; } }
+    .quote-lead blockquote {
+      margin: 0;
+      font-family: var(--font-body);
+      font-size: clamp(21px, 2.3vw, 28px);
+      line-height: 1.52;
+      color: var(--ink-1);
+    }
+    .quote-sub-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 24px;
+      margin-top: 24px;
+    }
+    @media (max-width: 780px) { .quote-sub-grid { grid-template-columns: 1fr; } }
+    .quote-card {
+      background: var(--surface);
+      border: 1px solid var(--hairline);
+      padding: 32px;
+    }
+    .quote-card blockquote {
+      margin: 0;
+      font-size: 17px;
+      color: var(--ink-2);
+      line-height: 1.65;
+    }
+    .author-row {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      margin-top: 24px;
+    }
+    .avatar-sq {
+      width: 42px;
+      height: 42px;
+      background: var(--recessed);
+      border: 1px solid var(--accent);
+      color: var(--accent);
+      display: grid;
+      place-items: center;
+      font-family: var(--font-display);
+      font-weight: 500;
+      font-size: 15px;
+      flex: none;
+    }
+    .author-name { font-family: var(--font-display); font-size: 15px; color: var(--ink-1); }
+    .author-role { font-size: 13px; color: var(--ink-3); }
+
+    /* 7. Pricing / Deployment Profiles */
+    .plan-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 24px;
+      margin-top: 52px;
+      align-items: stretch;
+    }
+    @media (max-width: 900px) { .plan-grid { grid-template-columns: 1fr; } }
+    .plan-card {
+      background: var(--surface);
+      border: 1px solid var(--hairline);
+      padding: 36px 30px;
+      display: flex;
+      flex-direction: column;
+    }
+    .plan-card.recommended { border-color: var(--accent); }
+    .plan-tag {
+      font-family: var(--font-display);
+      font-size: 12px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--accent-ink);
+      background: var(--accent);
+      padding: 3px 9px;
+      display: inline-block;
+      margin-bottom: 14px;
+      align-self: flex-start;
+    }
+    .plan-price {
+      font-family: var(--font-display);
+      font-size: 40px;
+      line-height: 1.1;
+      margin: 18px 0 8px;
+      color: var(--ink-1);
+      font-variant-numeric: tabular-nums;
+    }
+    .plan-price span { font-size: 15px; color: var(--ink-3); font-weight: 400; }
+    .plan-features {
+      list-style: none;
+      padding: 0;
+      margin: 24px 0 32px;
+      display: grid;
+      gap: 11px;
+      color: var(--ink-2);
+      flex: 1;
+    }
+    .plan-features li::before {
+      content: "—";
+      color: var(--accent);
+      margin-right: 10px;
+    }
+
+    /* 8. FAQ */
+    .faq-list { margin-top: 44px; display: grid; gap: 12px; }
+    .faq-item {
+      background: var(--surface);
+      border: 1px solid var(--hairline);
+    }
+    .faq-item summary {
+      list-style: none;
+      cursor: pointer;
+      padding: 22px 26px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      font-family: var(--font-display);
+      font-size: 18px;
+      font-weight: 500;
+      color: var(--ink-1);
+    }
+    .faq-item summary::-webkit-details-marker { display: none; }
+    .faq-plus {
+      font-family: var(--font-mono);
+      color: var(--accent);
+      font-size: 20px;
+      transition: transform 0.15s;
+    }
+    .faq-item[open] .faq-plus { transform: rotate(45deg); }
+    .faq-ans {
+      padding: 0 26px 24px;
+      color: var(--ink-2);
+      max-width: 78ch;
+    }
+
+    /* 9. Closing Banner (Inverted) */
+    .closing-band {
+      background: var(--inv-ground);
+      color: var(--inv-ink);
+      padding: 96px 0;
+    }
+    .closing-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 32px;
+      flex-wrap: wrap;
+    }
+    .closing-row h2 {
+      font-size: clamp(32px, 3.2vw, 46px);
+      line-height: 1.1;
+      color: var(--inv-ink);
+    }
+    .closing-row p {
+      margin: 12px 0 0;
+      color: var(--inv-muted);
+      font-size: 18px;
+    }
+    .closing-actions { display: flex; gap: 14px; flex-wrap: wrap; }
+
+    /* 10. Footer */
+    .site-footer { padding: 88px 0 56px; }
+    .footer-grid {
+      display: grid;
+      grid-template-columns: 1.5fr 1fr 1fr 1fr;
+      gap: 44px;
+    }
+    @media (max-width: 860px) { .footer-grid { grid-template-columns: 1fr 1fr; } }
+    @media (max-width: 520px) { .footer-grid { grid-template-columns: 1fr; } }
+    .footer-col h4 {
+      font-family: var(--font-display);
+      font-size: 13px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--accent);
+      margin-bottom: 16px;
+    }
+    .footer-col ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }
+    .footer-col a { color: var(--ink-2); text-decoration: none; font-size: 15px; }
+    .footer-col a:hover { color: var(--accent); }
+    .footer-bottom {
+      margin-top: 64px;
+      padding-top: 24px;
+      border-top: 1px solid var(--hairline);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 16px;
+      font-size: 14px;
+      color: var(--ink-3);
+    }
+    .social-row { display: flex; gap: 18px; font-family: var(--font-display); font-size: 13px; }
+    .social-row a { color: var(--ink-2); text-decoration: none; }
+    .social-row a:hover { color: var(--accent); }
+  </style>
+</head>
+<body>
+  <!-- 1. Site Header -->
+  <header class="site-header">
+    <div class="wrap">
+      <div class="header-inner">
+        <a href="/" class="wordmark">
+          <span class="mark-box">SF</span>
+          <span>SUBFORGE</span>
+        </a>
+        <nav class="nav-links" aria-label="主导航">
+          <a href="#features">核心能力</a>
+          <a href="#process">流水线</a>
+          <a href="#plans">算力配置</a>
+          <a href="#faq">常见问题</a>
+        </nav>
+        <div class="nav-actions">
+          <a href="/login" class="btn btn-outline btn-sm" id="nav-auth-secondary">管理员登录</a>
+          <a href="/studio" class="btn btn-primary btn-sm" id="nav-auth-primary">进入工作台</a>
+        </div>
+        <button class="btn btn-outline btn-sm menu-toggle" id="menu-toggle" aria-expanded="false" aria-controls="mobile-drawer">
+          导航菜单
+        </button>
+      </div>
+
+      <div id="mobile-drawer" class="mobile-drawer">
+        <a href="#features" onclick="closeMobileMenu()">核心能力</a>
+        <a href="#process" onclick="closeMobileMenu()">流水线</a>
+        <a href="#plans" onclick="closeMobileMenu()">算力配置</a>
+        <a href="#faq" onclick="closeMobileMenu()">常见问题</a>
+        <div style="display:flex;gap:10px;padding-top:10px;border-top:1px solid var(--hairline);">
+          <a href="/login" class="btn btn-outline btn-sm" style="flex:1;" id="mob-auth-secondary">登录</a>
+          <a href="/studio" class="btn btn-primary btn-sm" style="flex:1;" id="mob-auth-primary">进入工作台</a>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- 2. Hero -->
+  <section class="hero-band">
+    <div class="wrap hero-grid">
+      <div>
+        <span class="kicker">SELF-HOSTED BILINGUAL VIDEO PIPELINE</span>
+        <h1 class="hero-h1">把生肉视频<br/>精准锻造成<br/>双语熟肉</h1>
+        <p class="body-lead">
+          面向自有服务器的双语字幕压制与投稿工作台。支持粘贴 YouTube 链接或手动上传原片，自动完成本地 AI 听译、SiliconFlow 与 DeepL 语境双语翻译、ASS 硬字幕瘦身压制，以及 B 站海外专线直传。
+        </p>
+        <div class="hero-actions">
+          <a href="/studio" class="btn btn-primary btn-lg" id="hero-primary-cta">进入工作台</a>
+          <a href="/login" class="btn btn-outline btn-lg" id="hero-secondary-cta">账号与 2FA 登录</a>
+        </div>
+        <div class="trust-caption">私有化 Docker 部署 · 8 GB 工作内存硬限 · TOTP 双重身份认证保护</div>
+
+        <div class="hero-metrics">
+          <div>
+            <div class="metric-val">≤ 8 GB</div>
+            <div class="metric-lbl">容器工作内存硬上限</div>
+          </div>
+          <div>
+            <div class="metric-val">12.2 MB/s</div>
+            <div class="metric-lbl">B 站海外专线实测投稿</div>
+          </div>
+          <div>
+            <div class="metric-val">6 × 16M</div>
+            <div class="metric-lbl">多线程分片模型拉取</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Browser-Framed SubForge Studio Screenshot -->
+      <div class="browser-frame">
+        <div class="browser-chrome">
+          <div class="chrome-squares">
+            <span class="chrome-sq accent"></span>
+            <span class="chrome-sq"></span>
+            <span class="chrome-sq"></span>
+          </div>
+          <span id="demo-host-url">https://subforge.local/studio</span>
+          <span>RAM ≤ 8.0 GB</span>
+        </div>
+        <div class="browser-body">
+          <div class="mock-video">
+            <div class="mock-grid-bg"></div>
+            <div class="mock-badge-top">ASS HARDSUB · 1080P · CRF 23 · NOTO SANS CJK</div>
+            <div class="mock-sub-overlay">
+              <div class="mock-sub-zh">11 月短短三天内，Java、Nginx、Ruby 和 PHP 都发布了漏洞补丁</div>
+              <div class="mock-sub-en">In just three days in November, Java, Nginx, Ruby, and PHP all shipped fixes.</div>
+            </div>
+          </div>
+          <div class="mock-rows">
+            <div class="mock-row active">
+              <span class="mono" style="color:var(--accent);">00:00 → 00:10</span>
+              <span class="muted">In just three days in November...</span>
+              <span>11 月短短三天内，Java、Nginx...</span>
+            </div>
+            <div class="mock-row">
+              <span class="mono muted">00:10 → 00:19</span>
+              <span class="muted">Nginx alone runs about 30% of...</span>
+              <span>仅 Nginx 就支撑着约 30% 的网站...</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. Logo Cloud (6 Engine Marks + Caption) -->
+  <section class="band-compact">
+    <div class="wrap logo-cloud">
+      <div class="logo-caption">由六大开源与云端引擎协同驱动</div>
+      <div class="logo-row">
+        <div class="logo-mark"><span class="logo-sq"></span>yt-dlp</div>
+        <div class="logo-mark"><span class="logo-sq"></span>faster-whisper</div>
+        <div class="logo-mark"><span class="logo-sq"></span>SiliconFlow</div>
+        <div class="logo-mark"><span class="logo-sq"></span>DeepL API</div>
+        <div class="logo-mark"><span class="logo-sq"></span>FFmpeg ASS</div>
+        <div class="logo-mark"><span class="logo-sq"></span>biliup-rs</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4. Features (3 Swapping Rows) -->
+  <section id="features" class="band">
+    <div class="wrap feature-stack">
+      <div class="feature-row">
+        <div class="feature-media">
+          <svg viewBox="0 0 600 450" width="100%" height="100%" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+            <rect width="600" height="450" fill="#224134"/>
+            <g stroke="#345347" stroke-width="1">
+              <line x1="0" y1="90" x2="600" y2="90"/><line x1="0" y1="180" x2="600" y2="180"/>
+              <line x1="0" y1="270" x2="600" y2="270"/><line x1="0" y1="360" x2="600" y2="360"/>
+              <line x1="150" y1="0" x2="150" y2="450"/><line x1="300" y1="0" x2="300" y2="450"/>
+              <line x1="450" y1="0" x2="450" y2="450"/>
+            </g>
+            <rect x="64" y="72" width="204" height="128" fill="#1b3a2e" stroke="#fde68a" stroke-width="2"/>
+            <polygon points="150,114 150,158 188,136" fill="#fde68a"/>
+            <rect x="332" y="72" width="204" height="128" fill="#1b3a2e" stroke="#fffeff" stroke-width="1.5"/>
+            <rect x="364" y="110" width="140" height="14" fill="#345347"/>
+            <rect x="364" y="138" width="96" height="14" fill="#fde68a"/>
+            <line x1="166" y1="200" x2="166" y2="270" stroke="#fde68a" stroke-width="2"/>
+            <line x1="434" y1="200" x2="434" y2="270" stroke="#fffeff" stroke-width="1.5"/>
+            <line x1="166" y1="270" x2="434" y2="270" stroke="#fde68a" stroke-width="2"/>
+            <rect x="130" y="294" width="340" height="88" fill="#163026" stroke="#fde68a" stroke-width="2"/>
+            <rect x="160" y="324" width="28" height="28" fill="#fde68a"/>
+            <rect x="204" y="316" width="12" height="44" fill="#fffeff"/>
+            <rect x="228" y="328" width="12" height="20" fill="#fde68a"/>
+            <rect x="252" y="310" width="12" height="56" fill="#fffeff"/>
+            <rect x="276" y="322" width="12" height="32" fill="#fde68a"/>
+            <rect x="300" y="314" width="12" height="48" fill="#fffeff"/>
+            <rect x="324" y="326" width="12" height="24" fill="#fde68a"/>
+            <rect x="348" y="318" width="12" height="40" fill="#fffeff"/>
+            <rect x="372" y="330" width="68" height="16" fill="#345347"/>
+          </svg>
+        </div>
+        <div>
+          <span class="kicker">01 · 双源导入与离线听译</span>
+          <h2 class="sec-h2">链接直拉或本地上传，Whisper 本地精准听译</h2>
+          <p class="body-lead">支持直接粘贴 YouTube 链接拉取最高画质原片与封面，也支持网页拖拽上传本地视频与已有字幕。无人工字幕时由本地 INT8 Whisper 自动切分时间轴，听译完即时释放权重内存。</p>
+          <ul class="feature-list">
+            <li>6 线程 × 16 MB 分片并行拉取模型，永久缓存于本地磁盘</li>
+            <li>单队列串行调度 + 自动垃圾回收，工作内存稳定控在 8 GB 以内</li>
+            <li>常驻实时日志控制台，每 2 秒滚动呈现下载、听译与压制进度</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="feature-row reverse">
+        <div class="feature-media">
+          <svg viewBox="0 0 600 450" width="100%" height="100%" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+            <rect width="600" height="450" fill="#224134"/>
+            <rect x="52" y="56" width="232" height="338" fill="#1b3a2e" stroke="#345347" stroke-width="1.5"/>
+            <rect x="316" y="56" width="232" height="338" fill="#163026" stroke="#fde68a" stroke-width="2"/>
+            <rect x="78" y="92" width="180" height="16" fill="#345347"/>
+            <rect x="78" y="124" width="142" height="12" fill="#345347"/>
+            <rect x="78" y="176" width="176" height="16" fill="#345347"/>
+            <rect x="78" y="208" width="128" height="12" fill="#345347"/>
+            <rect x="78" y="260" width="166" height="16" fill="#345347"/>
+            <rect x="78" y="292" width="148" height="12" fill="#345347"/>
+            <rect x="342" y="92" width="180" height="16" fill="#fde68a"/>
+            <rect x="342" y="124" width="152" height="12" fill="#fffeff"/>
+            <rect x="342" y="176" width="176" height="16" fill="#fde68a"/>
+            <rect x="342" y="208" width="136" height="12" fill="#fffeff"/>
+            <rect x="342" y="260" width="168" height="16" fill="#fde68a"/>
+            <rect x="342" y="292" width="156" height="12" fill="#fffeff"/>
+            <rect x="274" y="206" width="52" height="38" fill="#fde68a"/>
+            <path d="M289 225 L311 225 M303 217 L311 225 L303 233" stroke="#040404" stroke-width="2.5" fill="none"/>
+          </svg>
+        </div>
+        <div>
+          <span class="kicker">02 · 10 大主流引擎 + 自定义 API</span>
+          <h2 class="sec-h2">SiliconFlow / OpenAI / Gemini / Claude / DeepL 自由切换</h2>
+          <p class="body-lead">全面内置 SiliconFlow、DeepL、OpenAI、DeepSeek、Google Gemini、Anthropic Claude、OpenRouter、阿里云百炼、智谱 GLM，并支持接入任意自定义 OpenAI 兼容 API（如 OneAPI / NewAPI / 本地 Ollama）与自定义请求头。</p>
+          <ul class="feature-list">
+            <li>LLM 引擎携带上下文语境与自定义术语表精译，并自动生成中文标题、简介与标签</li>
+            <li>双列字幕编辑器支持搜索过滤、逐行微调与即时导出 SRT / ASS</li>
+            <li>翻完不满意可一键切换任意其他引擎重译，无需重新下载或听译</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="feature-row">
+        <div class="feature-media">
+          <svg viewBox="0 0 600 450" width="100%" height="100%" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+            <rect width="600" height="450" fill="#224134"/>
+            <rect x="56" y="72" width="488" height="236" fill="#163026" stroke="#fffeff" stroke-width="1.5"/>
+            <rect x="92" y="232" width="416" height="48" fill="#040404" fill-opacity="0.72" stroke="#fde68a" stroke-width="1.5"/>
+            <rect x="140" y="246" width="320" height="10" fill="#fffeff"/>
+            <rect x="190" y="264" width="220" height="7" fill="#fde68a"/>
+            <rect x="56" y="336" width="324" height="44" fill="#1b3a2e" stroke="#345347" stroke-width="1.5"/>
+            <rect x="56" y="336" width="268" height="44" fill="#fde68a"/>
+            <rect x="404" y="336" width="140" height="44" fill="#1b3a2e" stroke="#fde68a" stroke-width="2"/>
+            <path d="M454 358 L494 358 M482 346 L494 358 L482 370" stroke="#fde68a" stroke-width="2.5" fill="none"/>
+          </svg>
+        </div>
+        <div>
+          <span class="kicker">03 · ASS 双语硬压与 B 站秒传</span>
+          <h2 class="sec-h2">内置中文字体瘦身编码，txa 海外专线直投 B 站</h2>
+          <p class="body-lead">容器内置 Noto Sans CJK SC 字体与 FFmpeg H.264/CRF 智能压缩，自动等比排版中上英下双语字幕。网页扫码绑定 B 站凭据后，默认走 txa 海外专线极速投稿并可选自动清理原片。</p>
+          <ul class="feature-list">
+            <li>压制成品支持网页内直接播放预览，所见即所得</li>
+            <li>自动标注「转载」与原视频出处，直接回显 B 站 BV 链接</li>
+            <li>全站受签名 Session Cookie 与 TOTP 双重认证守护</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 5. Process (3 Connected Steps) -->
+  <section id="process" class="band">
+    <div class="wrap">
+      <span class="kicker">WORKFLOW</span>
+      <h2 class="sec-h2">三步完成从生肉到双语成片</h2>
+      <div class="process-grid">
+        <div class="step-card">
+          <div class="step-top"><span class="step-num">01</span><span class="step-line"></span></div>
+          <h3>丢入链接或上传视频</h3>
+          <p>在工作台粘贴 YouTube 链接或拖拽本地视频，选定翻译引擎、Whisper 模型与压制画质，后台自动下载并完成听译。</p>
+        </div>
+        <div class="step-card">
+          <div class="step-top"><span class="step-num">02</span><span class="step-line"></span></div>
+          <h3>双语精译与在线审校</h3>
+          <p>系统调用 SiliconFlow 或 DeepL 批量翻译全部字幕并生成中文标题简介。你可以快速扫一眼修正专有名词，或直接全自动跳过。</p>
+        </div>
+        <div class="step-card">
+          <div class="step-top"><span class="step-num">03</span><span class="step-line"></span></div>
+          <h3>硬压瘦身并投稿 B 站</h3>
+          <p>FFmpeg 自动烧录中英双语 ASS 字幕并完成画质压缩，随即经由 B 站海外专线极速上传投稿，返回 BV 号并清理缓存。</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 6. Testimonials (1 Prominent + 2 Supporting) -->
+  <section class="band">
+    <div class="wrap">
+      <span class="kicker">SCENARIOS · 典型使用场景</span>
+      <h2 class="sec-h2">为持续输出双语内容而造</h2>
+
+      <div class="quote-lead">
+        <blockquote>
+          “以前译制一条十分钟的海外技术视频，要在下载器、字幕轴、翻译网页、压制工具和投稿后台之间切半小时。现在把链接丢进工作台，8 GB 内存稳稳跑完听译与精译，审校完专有名词就能 5 秒传上 B 站。”
+        </blockquote>
+        <div class="author-row">
+          <div class="avatar-sq">LX</div>
+          <div>
+            <div class="author-name">林骁（典型创作者场景示例）</div>
+            <div class="author-role">科技区双语搬运 · 4C 16G 私有节点</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="quote-sub-grid">
+        <div class="quote-card">
+          <blockquote>“同时保留了本地上传和链接直拉非常省心，遇到风控限制的视频本机下好拖进去，后面的 Whisper 听译、双语排版和 B 站投稿照样一条龙自动跑完。”</blockquote>
+          <div class="author-row">
+            <div class="avatar-sq">CY</div>
+            <div>
+              <div class="author-name">陈悦（典型创作者场景示例）</div>
+              <div class="author-role">独立开发者教程译制</div>
+            </div>
+          </div>
+        </div>
+        <div class="quote-card">
+          <blockquote>“加上独立的 TOTP 2FA 登录页和 8 GB 内存硬限之后，直接挂在公网域名下给手机和平板随时操作也很放心，完全不会拖垮同机运行的其他容器。”</blockquote>
+          <div class="author-row">
+            <div class="avatar-sq">ZW</div>
+            <div>
+              <div class="author-name">周闻（典型自建运维场景示例）</div>
+              <div class="author-role">Self-Hosting 个人服务器维护者</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 7. Pricing / Deployment Profiles (3 Side-by-Side Plans) -->
+  <section id="plans" class="band">
+    <div class="wrap">
+      <span class="kicker">RESOURCE PROFILES</span>
+      <h2 class="sec-h2">三种自建算力档位配置</h2>
+      <div class="plan-grid">
+        <div class="plan-card">
+          <h3>轻量入门档</h3>
+          <div class="plan-price">4 GB <span>/ 容器上限</span></div>
+          <p class="muted">适合小内存 VPS 处理 10 分钟以内的中短视频。</p>
+          <ul class="plan-features">
+            <li>Whisper <code>small</code> INT8 轻量听译</li>
+            <li>2 线程 CPU 编码，720p / 1080p 输出</li>
+            <li>SiliconFlow &amp; DeepL 双引擎切换</li>
+            <li>Session 登录 + TOTP 2FA 双重保护</li>
+          </ul>
+          <a href="/studio" class="btn btn-outline btn-full">在工作台调整模型</a>
+        </div>
+
+        <div class="plan-card recommended">
+          <span class="plan-tag">当前推荐部署</span>
+          <h3>均衡主力档（本机生效）</h3>
+          <div class="plan-price">8 GB <span>/ 容器上限</span></div>
+          <p class="muted">专为 4 核 16G 无 GPU 服务器调优，充分压榨算力又稳守红线。</p>
+          <ul class="plan-features">
+            <li>Whisper <code>medium</code> / <code>large-v3-turbo</code> 自动释放</li>
+            <li>3 核 CPU 限额 + 宿主机 8 GB Swap 兜底</li>
+            <li>1080p CRF 23 双语 ASS 硬字幕瘦身压制</li>
+            <li>B 站 <code>txa</code> 海外专线满速投稿 + 自动清盘</li>
+          </ul>
+          <a href="/studio" class="btn btn-primary btn-full">立即进入工作台</a>
+        </div>
+
+        <div class="plan-card">
+          <h3>高吞吐独享档</h3>
+          <div class="plan-price">16 GB+ <span>/ 独立主机</span></div>
+          <p class="muted">适合长视频频道高频队列与 4K 高码率原画压制。</p>
+          <ul class="plan-features">
+            <li>Whisper <code>large-v3-turbo</code> 常驻内存零重载</li>
+            <li>最高 4K 压制输出与自定义术语词库</li>
+            <li>长驻实时日志与大文件 10 GB 上传放行</li>
+            <li>Caddy 自动 HTTPS + TOTP 恢复备用码审计</li>
+          </ul>
+          <a href="/login" class="btn btn-outline btn-full">配置账号与 2FA</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 8. FAQ (6 Multi-Open Questions) -->
+  <section id="faq" class="band">
+    <div class="wrap">
+      <span class="kicker">FAQ</span>
+      <h2 class="sec-h2">常见问题</h2>
+      <div class="faq-list">
+        <details class="faq-item" open>
+          <summary>工作内存如何稳定控制在 8 GB 左右？<span class="faq-plus">+</span></summary>
+          <div class="faq-ans">容器在 <code>docker-compose.yml</code> 中硬性设定 <code>mem_limit: 8g</code> 并采用单任务串行队列；Whisper 听译完成后自动卸载模型并回收内存，避免与 FFmpeg 压制峰值叠加，宿主机另配有 8 GB Swap 作为安全缓冲。</div>
+        </details>
+        <details class="faq-item">
+          <summary>开启 2FA 双重认证后怎么登录？<span class="faq-plus">+</span></summary>
+          <div class="faq-ans">访问 <code>/login</code> 先验证管理员账号密码；开启 TOTP 2FA 后，第二步会要求输入验证器 App（Google Authenticator / 1Password / Bitwarden / Authy）中的 6 位动态码，遗失设备时也可用保存好的 8 组一次性恢复备用码登入。</div>
+        </details>
+        <details class="faq-item">
+          <summary>YouTube 视频无法直连下载怎么办？<span class="faq-plus">+</span></summary>
+          <div class="faq-ans">你可以在工作台「API 与系统设置」里上传浏览器导出的 <code>cookies.txt</code> 或填写代理；也可以在「新建任务」直接切到本地上传模式，拖拽原片后自动接管听译、双语翻译、压制和投稿。</div>
+        </details>
+        <details class="faq-item">
+          <summary>SiliconFlow 和 DeepL 翻译如何选择与切换？<span class="faq-plus">+</span></summary>
+          <div class="faq-ans">SiliconFlow（如 DeepSeek-V3 / Qwen2.5-72B）擅长结合上下文与术语表做口语化精译并自动写中文标题简介；DeepL 速度快且稳定。两个 Key 可同时保存并测试连通性，任务翻完不满意也能一键切换另一引擎重译。</div>
+        </details>
+        <details class="faq-item">
+          <summary>双语字幕的排版样式可以自定义吗？<span class="faq-plus">+</span></summary>
+          <div class="faq-ans">支持中上英下、英上中下与仅中文三种模式，中文字号、原文字号、底部边距及半透明深色底框均可在设置页调节，内置 Noto Sans CJK SC 字体确保中文渲染清晰。</div>
+        </details>
+        <details class="faq-item">
+          <summary>把工作台放在公网域名下安全吗？<span class="faq-plus">+</span></summary>
+          <div class="faq-ans">当前通过 Caddy 自动签发 HTTPS 证书，所有工作台页面、任务 API 与媒体下载都受签名 <code>HttpOnly</code> Session Cookie 与可选 TOTP 2FA 保护，且登录接口自带防爆破限流。</div>
+        </details>
+      </div>
+    </div>
+  </section>
+
+  <!-- 9. Closing Banner (Inverted Ground #efedef / #040404) -->
+  <section class="closing-band">
+    <div class="wrap closing-row">
+      <div>
+        <h2>准备好锻造下一条双语熟肉了吗？</h2>
+        <p>登录 SubForge Studio，开启 TOTP 双重认证，把服务器闲置算力转化为持续内容产出。</p>
+      </div>
+      <div class="closing-actions">
+        <a href="/studio" class="btn btn-inv-primary btn-lg" id="closing-primary-cta">进入工作台</a>
+        <a href="/login" class="btn btn-inv-outline btn-lg" id="closing-secondary-cta">账号与 2FA 登录</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- 10. Footer (3 Link Columns + Social + Copyright & Note) -->
+  <footer class="site-footer">
+    <div class="wrap">
+      <div class="footer-grid">
+        <div>
+          <a href="/" class="wordmark">
+            <span class="mark-box">SF</span>
+            <span>SUBFORGE</span>
+          </a>
+          <p class="muted" style="margin-top:16px;max-width:34ch;">
+            私有化部署的 YouTube / 本地视频双语 AI 字幕听译、压制瘦身与 B 站自动投稿工作台。
+          </p>
+        </div>
+        <div class="footer-col">
+          <h4>工作台入口</h4>
+          <ul>
+            <li><a href="/studio">新建任务与队列</a></li>
+            <li><a href="/studio#jobs">双语字幕审校</a></li>
+            <li><a href="/studio#bilibili">B 站扫码与线路</a></li>
+            <li><a href="/studio#security">安全与 2FA 管理</a></li>
+          </ul>
+        </div>
+        <div class="footer-col">
+          <h4>核心流水线</h4>
+          <ul>
+            <li><a href="#features">yt-dlp &amp; 本地上传</a></li>
+            <li><a href="#features">faster-whisper INT8</a></li>
+            <li><a href="#features">SiliconFlow / DeepL</a></li>
+            <li><a href="#features">FFmpeg &amp; biliup-rs</a></li>
+          </ul>
+        </div>
+        <div class="footer-col">
+          <h4>运行规范</h4>
+          <ul>
+            <li><a href="#plans">8 GB 内存隔离</a></li>
+            <li><a href="#faq">TOTP 2FA 说明</a></li>
+            <li><a href="#faq">海外专线投稿</a></li>
+            <li><a href="/login">管理员登录页</a></li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="footer-bottom">
+        <div>© 2026 SubForge Studio (you2bili) · 自建开源双语视频工作台 · MIT License</div>
+        <div class="social-row">
+          <a href="https://github.com/facl/you2bili" target="_blank" rel="noopener">GitHub</a>
+          <a href="https://www.bilibili.com" target="_blank" rel="noopener">Bilibili</a>
+          <a href="https://siliconflow.cn" target="_blank" rel="noopener">SiliconFlow</a>
+          <a href="https://www.deepl.com" target="_blank" rel="noopener">DeepL</a>
+        </div>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    const menuBtn = document.getElementById('menu-toggle');
+    const drawer = document.getElementById('mobile-drawer');
+    menuBtn.addEventListener('click', () => {
+      const open = drawer.classList.toggle('open');
+      menuBtn.setAttribute('aria-expanded', String(open));
+    });
+    function closeMobileMenu() {
+      drawer.classList.remove('open');
+      menuBtn.setAttribute('aria-expanded', 'false');
+    }
+
+    const demoHostEl = document.getElementById('demo-host-url');
+    if (demoHostEl && window.location.host) {
+      demoHostEl.textContent = `${window.location.origin}/studio`;
+    }
+
+    // Reflect live auth state cleanly in CTAs
+    fetch('/api/auth/me')
+      .then(r => r.json())
+      .then(info => {
+        if (info.authenticated) {
+          document.getElementById('nav-auth-secondary').textContent = info.totp_enabled ? '2FA 已保护' : '开启 2FA';
+          document.getElementById('nav-auth-secondary').href = '/studio#security';
+          document.getElementById('hero-secondary-cta').textContent = info.totp_enabled ? '管理 2FA 安全设置' : '前往开启 2FA 保护';
+          document.getElementById('hero-secondary-cta').href = '/studio#security';
+          document.getElementById('closing-secondary-cta').textContent = '安全与 2FA 设置';
+          document.getElementById('closing-secondary-cta').href = '/studio#security';
+        }
+      })
+      .catch(() => {});
+  </script>
+</body>
+</html>

@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>登录 — SubForge Studio</title>
+  <link rel="stylesheet" href="/static/theme.css?v=4" />
+  <style>
+    .login-shell {
+      min-height: 100vh;
+      display: grid;
+      grid-template-columns: 1.05fr 0.95fr;
+    }
+    @media (max-width: 900px) {
+      .login-shell { grid-template-columns: 1fr; }
+    }
+    .login-editorial {
+      padding: 56px 56px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      border-right: 1px solid var(--hairline);
+      background: var(--ground);
+    }
+    @media (max-width: 900px) {
+      .login-editorial {
+        padding: 36px 24px;
+        border-right: none;
+        border-bottom: 1px solid var(--hairline);
+      }
+    }
+    .login-form-area {
+      background: var(--surface);
+      padding: 56px 48px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+    @media (max-width: 900px) {
+      .login-form-area { padding: 40px 24px 64px; }
+    }
+    .login-card {
+      max-width: 420px;
+      width: 100%;
+      margin: 0 auto;
+    }
+    .step-indicator {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 28px;
+      font-family: var(--font-display);
+      font-size: 12px;
+      letter-spacing: 0.06em;
+    }
+    .step-pill {
+      padding: 5px 11px;
+      border: 1px solid var(--hairline);
+      color: var(--ink-3);
+      background: var(--recessed);
+    }
+    .step-pill.active {
+      background: var(--accent);
+      color: var(--accent-ink);
+      border-color: var(--accent);
+      font-weight: 500;
+    }
+    .field-group { margin-bottom: 20px; }
+    .field-lbl {
+      display: block;
+      font-family: var(--font-display);
+      font-size: 13px;
+      color: var(--ink-2);
+      margin-bottom: 8px;
+    }
+    .otp-grid {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 10px;
+      margin: 14px 0 22px;
+    }
+    .otp-box {
+      background: var(--recessed);
+      border: 1px solid var(--hairline);
+      color: var(--accent);
+      font-family: var(--font-mono);
+      font-size: 26px;
+      font-weight: 500;
+      text-align: center;
+      padding: 13px 0;
+      width: 100%;
+    }
+    .otp-box:focus {
+      outline: none;
+      border-color: var(--accent);
+    }
+    .aux-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-top: 18px;
+      font-family: var(--font-display);
+      font-size: 13px;
+    }
+    .aux-link {
+      background: none;
+      border: none;
+      padding: 0;
+      color: var(--accent);
+      cursor: pointer;
+      font-family: inherit;
+      font-size: 13px;
+      text-decoration: underline;
+      text-underline-offset: 4px;
+    }
+    .spec-footer {
+      display: flex;
+      gap: 20px;
+      flex-wrap: wrap;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--ink-3);
+      padding-top: 24px;
+      border-top: 1px solid var(--hairline);
+    }
+  </style>
+</head>
+<body>
+  <div class="login-shell">
+    <!-- Left Editorial Identity -->
+    <aside class="login-editorial">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:16px;">
+        <a href="/" class="wordmark">
+          <span class="mark-box">SF</span>
+          <span>SUBFORGE</span>
+        </a>
+        <a href="/" class="btn btn-outline btn-sm">← 返回首页</a>
+      </div>
+
+      <div style="margin:56px 0;">
+        <span class="kicker">ACCESS GATE · SESSION + TOTP 2FA</span>
+        <h1 class="hero-h1" style="font-size:clamp(38px, 4vw, 56px);">私有工作台<br/>安全身份验证</h1>
+        <p class="body-lead" style="max-width:44ch;">
+          验证管理员账号进入 SubForge Studio，管理你的 YouTube / 本地视频双语听译、SiliconFlow 与 DeepL 接口密钥及 B 站投稿凭据。
+        </p>
+      </div>
+
+      <div class="spec-footer">
+        <span>HTTPS · HTTPONLY COOKIE</span>
+        <span>TOTP RFC 6238 · 30S</span>
+        <span>MEM LIMIT ≤ 8 GB</span>
+      </div>
+    </aside>
+
+    <!-- Right Sharp Auth Card -->
+    <main class="login-form-area">
+      <div class="login-card">
+        <div class="step-indicator">
+          <span class="step-pill active" id="ind-1">01 账号与密码</span>
+          <span class="step-pill" id="ind-2">02 TOTP 双重认证</span>
+        </div>
+
+        <!-- Step 1: Username & Password -->
+        <form id="form-step1" onsubmit="handlePasswordLogin(event)">
+          <h2 style="font-size:28px;margin-bottom:8px;">管理员登录</h2>
+          <p class="muted" style="margin:0 0 28px;">输入管理员用户名与密码继续。</p>
+
+          <div class="field-group">
+            <label class="field-lbl" for="login-username">用户名</label>
+            <input id="login-username" type="text" value="admin" autocomplete="username" required />
+          </div>
+
+          <div class="field-group">
+            <label class="field-lbl" for="login-password">密码</label>
+            <input id="login-password" type="password" autocomplete="current-password" required autofocus />
+          </div>
+
+          <button type="submit" class="btn btn-primary btn-lg btn-full" id="btn-step1-submit">
+            登录工作台 →
+          </button>
+
+          <div id="err-step1" class="alert alert-error hidden"></div>
+        </form>
+
+        <!-- Step 2: TOTP 2FA / Backup Code -->
+        <form id="form-step2" class="hidden" onsubmit="handleVerify2FA(event)">
+          <span class="kicker" style="margin-bottom:10px;">TWO-FACTOR AUTHENTICATION</span>
+          <h2 style="font-size:28px;margin-bottom:8px;" id="step2-title">输入 6 位动态验证码</h2>
+          <p class="muted" style="margin:0 0 18px;" id="step2-desc">
+            打开 Google Authenticator / 1Password / Bitwarden，输入 SubForge Studio 当前的 6 位数字验证码。
+          </p>
+
+          <!-- 6-Box TOTP Input -->
+          <div id="otp-mode-box">
+            <div class="otp-grid" id="otp-grid">
+              <input class="otp-box" inputmode="numeric" maxlength="1" autocomplete="one-time-code" aria-label="验证码第1位" />
+              <input class="otp-box" inputmode="numeric" maxlength="1" aria-label="验证码第2位" />
+              <input class="otp-box" inputmode="numeric" maxlength="1" aria-label="验证码第3位" />
+              <input class="otp-box" inputmode="numeric" maxlength="1" aria-label="验证码第4位" />
+              <input class="otp-box" inputmode="numeric" maxlength="1" aria-label="验证码第5位" />
+              <input class="otp-box" inputmode="numeric" maxlength="1" aria-label="验证码第6位" />
+            </div>
+          </div>
+
+          <!-- Recovery Backup Code Input -->
+          <div id="backup-mode-box" class="field-group hidden">
+            <label class="field-lbl" for="backup-code-input">8 位一次性恢复备用码（如 XXXX-XXXX）</label>
+            <input id="backup-code-input" type="text" class="mono" placeholder="XXXX-XXXX" autocomplete="off" />
+          </div>
+
+          <button type="submit" class="btn btn-primary btn-lg btn-full" id="btn-step2-submit">
+            验证并进入工作台
+          </button>
+
+          <div id="err-step2" class="alert alert-error hidden"></div>
+
+          <div class="aux-row">
+            <button type="button" class="aux-link" onclick="backToStep1()">← 返回账号密码</button>
+            <button type="button" class="aux-link" id="btn-toggle-backup" onclick="toggleBackupMode()">改用一次性恢复备用码</button>
+          </div>
+        </form>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    let pendingToken = "";
+    let useBackupMode = false;
+
+    const params = new URLSearchParams(window.location.search);
+    const nextUrl = params.get("next") || "/studio";
+    const safeNext = (nextUrl.startsWith("/") && !nextUrl.startsWith("//")) ? nextUrl : "/studio";
+
+    const otpInputs = Array.from(document.querySelectorAll(".otp-box"));
+
+    otpInputs.forEach((input, idx) => {
+      input.addEventListener("input", () => {
+        const digit = input.value.replace(/\D/g, "").slice(-1);
+        input.value = digit;
+        if (digit && idx < otpInputs.length - 1) {
+          otpInputs[idx + 1].focus();
+        }
+        if (otpInputs.every(el => el.value.length === 1)) {
+          document.getElementById("form-step2").requestSubmit();
+        }
+      });
+      input.addEventListener("keydown", e => {
+        if (e.key === "Backspace" && !input.value && idx > 0) {
+          otpInputs[idx - 1].focus();
+        }
+      });
+      input.addEventListener("paste", e => {
+        e.preventDefault();
+        const pasted = (e.clipboardData.getData("text") || "").replace(/\D/g, "").slice(0, 6);
+        pasted.split("").forEach((ch, i) => {
+          if (otpInputs[i]) otpInputs[i].value = ch;
+        });
+        if (pasted.length === 6) {
+          document.getElementById("form-step2").requestSubmit();
+        } else if (otpInputs[pasted.length]) {
+          otpInputs[pasted.length].focus();
+        }
+      });
+    });
+
+    function showError(id, msg) {
+      const el = document.getElementById(id);
+      el.textContent = msg;
+      el.classList.remove("hidden");
+    }
+    function clearError(id) {
+      document.getElementById(id).classList.add("hidden");
+    }
+
+    function backToStep1() {
+      pendingToken = "";
+      document.getElementById("form-step2").classList.add("hidden");
+      document.getElementById("form-step1").classList.remove("hidden");
+      document.getElementById("ind-1").classList.add("active");
+      document.getElementById("ind-2").classList.remove("active");
+      clearError("err-step2");
+      otpInputs.forEach(el => el.value = "");
+    }
+
+    function toggleBackupMode() {
+      useBackupMode = !useBackupMode;
+      document.getElementById("otp-mode-box").classList.toggle("hidden", useBackupMode);
+      document.getElementById("backup-mode-box").classList.toggle("hidden", !useBackupMode);
+      document.getElementById("step2-title").textContent = useBackupMode ? "输入恢复备用码" : "输入 6 位动态验证码";
+      document.getElementById("step2-desc").textContent = useBackupMode
+        ? "输入启用 2FA 时保存的 8 位一次性备用码，验证成功后该备用码将自动失效。"
+        : "打开 Google Authenticator / 1Password / Bitwarden，输入 SubForge Studio 当前的 6 位数字验证码。";
+      document.getElementById("btn-toggle-backup").textContent = useBackupMode ? "改回 6 位动态验证码" : "改用一次性恢复备用码";
+      clearError("err-step2");
+      if (useBackupMode) document.getElementById("backup-code-input").focus();
+      else otpInputs[0].focus();
+    }
+
+    async function handlePasswordLogin(e) {
+      e.preventDefault();
+      clearError("err-step1");
+      const btn = document.getElementById("btn-step1-submit");
+      btn.disabled = true;
+      try {
+        const res = await fetch("/api/auth/login", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            username: document.getElementById("login-username").value.trim(),
+            password: document.getElementById("login-password").value,
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "登录失败");
+
+        if (data.status === "2fa_required") {
+          pendingToken = data.pending_token;
+          document.getElementById("form-step1").classList.add("hidden");
+          document.getElementById("form-step2").classList.remove("hidden");
+          document.getElementById("ind-1").classList.remove("active");
+          document.getElementById("ind-2").classList.add("active");
+          otpInputs.forEach(el => el.value = "");
+          otpInputs[0].focus();
+          return;
+        }
+        window.location.href = safeNext;
+      } catch (err) {
+        showError("err-step1", err.message);
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    async function handleVerify2FA(e) {
+      e.preventDefault();
+      clearError("err-step2");
+      const code = useBackupMode
+        ? document.getElementById("backup-code-input").value.trim()
+        : otpInputs.map(el => el.value).join("");
+      if (!code) {
+        showError("err-step2", "请输入验证码");
+        return;
+      }
+      const btn = document.getElementById("btn-step2-submit");
+      btn.disabled = true;
+      try {
+        const res = await fetch("/api/auth/verify-2fa", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ pending_token: pendingToken, code }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "2FA 验证失败");
+        window.location.href = safeNext;
+      } catch (err) {
+        showError("err-step2", err.message);
+        if (!useBackupMode) {
+          otpInputs.forEach(el => el.value = "");
+          otpInputs[0].focus();
+        }
+      } finally {
+        btn.disabled = false;
+      }
+    }
+  </script>
+</body>
+</html>
