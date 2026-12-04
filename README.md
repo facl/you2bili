@@ -2,13 +2,13 @@
 
 **私有化部署的 YouTube / 本地视频双语 AI 字幕听译、压制瘦身与 B 站自动投稿 Web 工作台。**
 
-专为纯 CPU 中小配置 Linux 服务器（如 4C / 16G）设计：通过 Docker `mem_limit: 8g`、单队列串行调度与 Whisper 模型自动卸载机制，在压榨闲置算力的同时把峰值工作内存牢牢控制在 **8 GB 左右**，并内置独立登录页与 **RFC 6238 TOTP 双重身份认证（2FA）**。
+轻量高效的纯 CPU 方案，**2 核 4G 及以上的 Linux 服务器即可流畅运行**：日常待机仅占用约 **50–100 MB 内存**，工作时按所选 Whisper 模型动态占用约 **1.2–4.5 GB**；通过单队列串行调度与听译后自动卸载模型机制避免内存叠加，并内置独立登录页与 **RFC 6238 TOTP 双重身份认证（2FA）**。
 
 ---
 
 ## 界面预览
 
-### 工作台与新建任务（实时 8 GB 内存遥测 · 双源导入 · 2FA 状态）
+### 工作台与新建任务（实时资源遥测 · 双源导入 · 2FA 状态）
 
 ![SubForge Studio 工作台与新建任务](./docs/screenshots/studio-workspace.png)
 
@@ -69,7 +69,7 @@
 ## 功能特性
 
 - **双源导入**：支持 YouTube 链接直拉（支持上传 `cookies.txt` 与 HTTP/SOCKS5 代理），也支持网页流式拖拽上传大体积本地视频、自定义封面与已有 `.srt/.vtt` 字幕。
-- **8 GB 内存严格控制**：Docker `mem_limit: 8g` + `cpus: "3.0"`；后台单任务串行执行，Whisper 听译完成后立即卸载模型权重，避免与 FFmpeg 压制峰值叠加；顶部遥测栏实时显示容器内存、宿主机负载与磁盘余量，并支持一键手动释放模型内存。
+- **轻量可控的资源占用**：日常待机仅 ~50–100 MB；后台单任务串行执行，Whisper 听译完成后自动卸载权重释放内存，避免与 FFmpeg 压制峰值叠加；可在 `docker-compose.yml` 和设置页自由调整内存上限与 CPU 线程数，顶部遥测栏实时显示占用并支持一键手动释放模型内存。
 - **高颜值双语字幕**：容器内置 `Noto Sans CJK SC` 字体，自动按视频分辨率等比缩放字号，支持半透明深色底框、网页在线播放预览与 SRT / ASS 下载。
 - **可视化实时日志**：任务详情内置每 2 秒自动刷新的常驻实时运行日志窗口（支持展开/收起），涵盖模型并行下载速度、Whisper 逐段听译片段、翻译批次、FFmpeg 百分比与 B 站上传吞吐速率。
 - **账号会话与 TOTP 2FA 安全防护**：
@@ -119,14 +119,30 @@ docker compose up -d --build
 
 ---
 
+## 实测资源占用参考
+
+不需要高配 GPU 或大内存主机，普通纯 CPU VPS 即可按需选模型运行：
+
+| 运行阶段 / 模型 | 实际内存占用 | 推荐服务器配置 |
+| :--- | :--- | :--- |
+| **日常待机（Web + 队列空闲）** | ~50 – 100 MB | 任意 1C 1G+ |
+| **Whisper `small` (INT8)** | ~1.2 – 1.8 GB | 2C 2G–4G |
+| **Whisper `medium` (INT8，默认)** | ~2.5 – 3.5 GB | 2C–4C 4G–8G |
+| **Whisper `large-v3-turbo` (INT8)** | ~4.0 – 5.0 GB | 4C 8G+ |
+| **FFmpeg 1080p 双语硬压** | ~0.5 – 1.2 GB | 2C 及以上（线程数可在设置页调整） |
+
+> `docker-compose.yml` 中的 `mem_limit`、`cpus` 与 `SUBFORGE_CPU_THREADS` 仅作可选安全上限，你可以根据自己服务器的实际配置自由调大或调小。
+
+---
+
 ## 运维与反代建议
 
-### 宿主机补充 Swap（强烈推荐）
+### 小内存机器补充 Swap（可选）
 
-如果服务器尚未开启 Swap，建议增加 8 GB Swap 防止极端内存波动触发 OOM：
+如果服务器物理内存较小（如 2G / 4G）且未开启 Swap，可按需添加 4 GB Swap 防止突发峰值 OOM：
 
 ```bash
-fallocate -l 8G /swapfile
+fallocate -l 4G /swapfile
 chmod 600 /swapfile
 mkswap /swapfile
 swapon /swapfile
@@ -157,7 +173,7 @@ your-domain.example.com {
 ```text
 .
 ├── Dockerfile                 # Python 3.11 + FFmpeg + Noto CJK + Node.js + biliup-rs
-├── docker-compose.yml         # 8 GB 内存限额 + 3 核 CPU 限额 + /data 持久化挂载
+├── docker-compose.yml         # Docker 编排（可自定义内存/CPU 限额与 /data 持久化挂载）
 ├── requirements.txt           # FastAPI / yt-dlp / faster-whisper / pyotp / httpx
 ├── .env.example               # 环境变量模板
 └── app/
