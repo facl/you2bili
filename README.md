@@ -6,6 +6,18 @@
 
 ---
 
+## 界面预览
+
+### 工作台与新建任务（实时 8 GB 内存遥测 · 双源导入 · 2FA 状态）
+
+![SubForge Studio 工作台与新建任务](./docs/screenshots/studio-workspace.png)
+
+### 10 大主流与自定义翻译 API · 内存控制与双语字幕样式设置
+
+![SubForge Studio 翻译 API 与系统设置](./docs/screenshots/api-settings.jpg)
+
+---
+
 ## 核心流水线
 
 ```text
